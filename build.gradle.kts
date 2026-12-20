@@ -13,6 +13,7 @@ extra["androidBuildToolsVersion"] = "37.0.0"
 extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
 
-// Must remain above the previously distributed versionCode 33674.
-extra["managerVersionCode"] = 33675
-extra["managerVersionName"] = "v3.3.2-8-gaa2bf79f"
+// Keep Android's install/update versionCode above both the old 33674 release and the previous test build 33675.
+// The user-facing versionName is the requested simple label: 32675.
+extra["managerVersionCode"] = 33676
+extra["managerVersionName"] = "32675"
