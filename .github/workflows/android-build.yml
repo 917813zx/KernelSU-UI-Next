@@ -9,8 +9,9 @@ on:
       - "源代码"
   workflow_dispatch:
 
+# contents: write is required for the workflow to create GitHub Releases.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,6 +30,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
+          # android-37.2 is the package value used by the successful build.
           packages: "platforms;android-37.2 build-tools;37.0.0 ndk;30.0.16248370"
 
       - name: Set up Gradle
@@ -80,6 +82,7 @@ jobs:
       - name: Build release APK
         run: bash ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
+      # Keep the short-lived Actions artifact as a backup download.
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -87,3 +90,34 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Publish only signed builds from branch pushes or manual runs.
+      # PR builds and debug-key builds are deliberately not published as Releases.
+      - name: Publish signed APK to GitHub Releases
+        if: github.event_name != 'pull_request' && steps.signing.outputs.configured == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected exactly one release APK, found ${#apks[@]}."
+            exit 1
+          fi
+
+          tag="32675-build-${GITHUB_RUN_NUMBER}"
+          asset="KernelSU-UI-Next-32675-build-${GITHUB_RUN_NUMBER}.apk"
+          cp "${apks[0]}" "$asset"
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+          else
+            gh release create "$tag" "$asset" \
+              --title "KernelSU-UI-Next 32675 - Build #${GITHUB_RUN_NUMBER}" \
+              --notes "Automatically built signed APK. Source commit: ${GITHUB_SHA}" \
+              --target "$GITHUB_SHA"
+          fi
+
+          echo "Published $asset to GitHub Release $tag"
