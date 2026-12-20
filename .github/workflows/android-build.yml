@@ -91,8 +91,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Publish only signed builds from branch pushes or manual runs.
-      # PR builds and debug-key builds are deliberately not published as Releases.
+      # Publish only the signed APK; screenshots are embedded from the repository, not attached.
       - name: Publish signed APK to GitHub Releases
         if: github.event_name != 'pull_request' && steps.signing.outputs.configured == 'true'
         shell: bash
@@ -110,14 +109,103 @@ jobs:
           tag="32675-build-${GITHUB_RUN_NUMBER}"
           asset="KernelSU-UI-Next-32675-build-${GITHUB_RUN_NUMBER}.apk"
           cp "${apks[0]}" "$asset"
+          title="KernelSU-UI-Next 32675 - Build #${GITHUB_RUN_NUMBER}"
+          if [[ -s release-title.txt ]]; then
+            title="$(cat release-title.txt)"
+          fi
+
+          notes_file="$(mktemp)"
+          trap 'rm -f "$notes_file"' EXIT
+          if [[ -f release-notes.md ]]; then
+            cp release-notes.md "$notes_file"
+          else
+            printf 'Automatic signed APK build.\n' > "$notes_file"
+          fi
+
+          python3 - "$notes_file" "$GITHUB_REPOSITORY" "$GITHUB_SHA" <<'PYNOTES'
+          from pathlib import Path
+          import sys
+          notes_path = Path(sys.argv[1])
+          repo, sha = sys.argv[2], sys.argv[3]
+          notes = notes_path.read_text(encoding='utf-8')
+          assets = Path('release-assets')
+          if assets.is_dir():
+              for image in assets.rglob('*'):
+                  if image.is_file():
+                      rel = image.as_posix()
+                      token = f'release-image://{rel}'
+                      url = f'https://raw.githubusercontent.com/{repo}/{sha}/{rel}'
+                      notes = notes.replace(token, url)
+          notes += f"\n\n---\n\nBuild: #{__import__('os').environ['GITHUB_RUN_NUMBER']}\n\nSource commit: `{sha}`\n"
+          notes_path.write_text(notes, encoding='utf-8')
+          PYNOTES
 
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" --clobber
+            gh release edit "$tag" --title "$title" --notes-file "$notes_file"
           else
             gh release create "$tag" "$asset" \
-              --title "KernelSU-UI-Next 32675 - Build #${GITHUB_RUN_NUMBER}" \
-              --notes "Automatically built signed APK. Source commit: ${GITHUB_SHA}" \
+              --title "$title" \
+              --notes-file "$notes_file" \
               --target "$GITHUB_SHA"
           fi
+          echo "Published APK only. Screenshot previews are embedded in the Release notes."
+      # Publish only the signed APK; screenshots are embedded from the repository, not attached.
+      - name: Publish signed APK to GitHub Releases
+        if: github.event_name != 'pull_request' && steps.signing.outputs.configured == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected exactly one release APK, found ${#apks[@]}."
+            exit 1
+          fi
 
-          echo "Published $asset to GitHub Release $tag"
+          tag="32675-build-${GITHUB_RUN_NUMBER}"
+          asset="KernelSU-UI-Next-32675-build-${GITHUB_RUN_NUMBER}.apk"
+          cp "${apks[0]}" "$asset"
+          title="KernelSU-UI-Next 32675 - Build #${GITHUB_RUN_NUMBER}"
+          if [[ -s release-title.txt ]]; then
+            title="$(cat release-title.txt)"
+          fi
+
+          notes_file="$(mktemp)"
+          trap 'rm -f "$notes_file"' EXIT
+          if [[ -f release-notes.md ]]; then
+            cp release-notes.md "$notes_file"
+          else
+            printf 'Automatic signed APK build.\n' > "$notes_file"
+          fi
+
+          python3 - "$notes_file" "$GITHUB_REPOSITORY" "$GITHUB_SHA" <<'PYNOTES'
+          from pathlib import Path
+          import sys
+          notes_path = Path(sys.argv[1])
+          repo, sha = sys.argv[2], sys.argv[3]
+          notes = notes_path.read_text(encoding='utf-8')
+          assets = Path('release-assets')
+          if assets.is_dir():
+              for image in assets.rglob('*'):
+                  if image.is_file():
+                      rel = image.as_posix()
+                      token = f'release-image://{rel}'
+                      url = f'https://raw.githubusercontent.com/{repo}/{sha}/{rel}'
+                      notes = notes.replace(token, url)
+          notes += f"\n\n---\n\nBuild: #{__import__('os').environ['GITHUB_RUN_NUMBER']}\n\nSource commit: `{sha}`\n"
+          notes_path.write_text(notes, encoding='utf-8')
+          PYNOTES
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+            gh release edit "$tag" --title "$title" --notes-file "$notes_file"
+          else
+            gh release create "$tag" "$asset" \
+              --title "$title" \
+              --notes-file "$notes_file" \
+              --target "$GITHUB_SHA"
+          fi
+          echo "Published APK only. Screenshot previews are embedded in the Release notes."
