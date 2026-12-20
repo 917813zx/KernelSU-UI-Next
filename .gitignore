@@ -1,0 +1,14 @@
+# Local Android/Gradle state
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Local signing credentials and private keystores (never commit these)
+sign.properties
+keystore.properties
+*.jks
+*.keystore
+release-signing/

@@ -13,7 +13,6 @@ extra["androidBuildToolsVersion"] = "37.0.0"
 extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
 
-// Keep the package's versionCode monotonic so this build can update the
-// supplied KernelSU-UI v3.3.0-74-g6e386044 / 33674 build in place.
-extra["managerVersionCode"] = 32775-7
+// Must remain above the previously distributed versionCode 33674.
+extra["managerVersionCode"] = 33675
 extra["managerVersionName"] = "v3.3.2-8-gaa2bf79f"
